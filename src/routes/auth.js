@@ -43,37 +43,52 @@ authRouter.post("/signup", signupLimiter, async (req, res) => {
     res.status(400).send("Error." + err);
   }
 });
-authRouter.post("/login", loginIpLimiter, loginAccountLimiter, async (req, res) => {
-  try {
-    // console.log(req.body);
-    const { emailid, password } = req.body;
-    const CheckValidEmailid = validator.isEmail(emailid);
-    if (!CheckValidEmailid) {
-      throw new Error("Invalid Credentials");
+authRouter.post(
+  "/login",
+  loginIpLimiter,
+  loginAccountLimiter,
+  async (req, res) => {
+    try {
+      // console.log(req.body);
+      const { emailid, password } = req.body;
+      const CheckValidEmailid = validator.isEmail(emailid);
+      if (!CheckValidEmailid) {
+        throw new Error("Invalid Credentials");
+      }
+      const user = await User.findOne({ emailid: emailid });
+      if (!user) {
+        throw new Error("Invalid Credentials");
+      }
+      const isPasswordValid = await user.validatePassword(password);
+      if (isPasswordValid) {
+        // const token = await jwt.sign({ _id: user._id }, "DEV@TINDER$790", {
+        //   expiresIn: "1d",
+        // });
+        const token = await user.getJWT();
+        // console.log(token);
+        // res.cookie("token", token, {
+        //   expires: new Date(Date.now() + 8 * 3600000),
+        // });
+        setAuthCookie(res, token);
+        res.send(user);
+      } else {
+        // throw new Error("Invalid Credentials");
+        return res.status(401).json({
+          success: false,
+          code: "INVALID_CREDENTIALS",
+          message: "Incorrect email or password.",
+        });
+      }
+    } catch (err) {
+      // res.status(400).send("Error.jj-" + err);
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Something went wrong. Please try again later.",
+      });
     }
-    const user = await User.findOne({ emailid: emailid });
-    if (!user) {
-      throw new Error("Invalid Credentials");
-    }
-    const isPasswordValid = await user.validatePassword(password);
-    if (isPasswordValid) {
-      // const token = await jwt.sign({ _id: user._id }, "DEV@TINDER$790", {
-      //   expiresIn: "1d",
-      // });
-      const token = await user.getJWT();
-      // console.log(token);
-      // res.cookie("token", token, {
-      //   expires: new Date(Date.now() + 8 * 3600000),
-      // });
-      setAuthCookie(res, token);
-      res.send(user);
-    } else {
-      throw new Error("Invalid Credentials");
-    }
-  } catch (err) {
-    res.status(400).send("Error.jj-" + err);
-  }
-});
+  },
+);
 authRouter.post("/logout", async (req, res) => {
   const token = req.cookies?.token;
 
